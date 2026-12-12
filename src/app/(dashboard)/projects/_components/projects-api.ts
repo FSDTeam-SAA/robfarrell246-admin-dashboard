@@ -145,3 +145,81 @@ export function useDeletePropertyAnalysis() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["property-analyses"] }),
   });
 }
+
+export type RenderingImage = { url: string; sourceUrl: string | null; sourceKind: string | null };
+
+export type ConceptVisualization = {
+  runId: string;
+  conceptId: string | null;
+  label: string | null;
+  description: string | null;
+  images: RenderingImage[];
+  promptVersion: string | null;
+  configVersion: string | null;
+  completedAt: string | null;
+};
+
+export type RenderingConcept = {
+  conceptId: string;
+  rank: number;
+  name: string | null;
+  rationale: string | null;
+  fitScore: number | null;
+  cost: { lowUsd: number | null; highUsd: number | null; creditsUsd: number | null; drivers: string[] } | null;
+  spacePlan: { totalSqft: number | null; zones: Array<{ id: string; label: string; sqft: number; ratio: number }>; workflowNotes: string[] } | null;
+  visualizations: ConceptVisualization[];
+};
+
+export type AnalysisRenderings = {
+  concepts: RenderingConcept[];
+  unassignedVisualizations: ConceptVisualization[];
+};
+
+export function useAnalysisRenderings(id: string) {
+  const token = useAccessToken();
+  return useQuery<AnalysisRenderings>({
+    queryKey: ["analysis-renderings", id],
+    queryFn: async () => (await request<ApiEnvelope<AnalysisRenderings>>(`/admin-dashboard/property-analyses/${id}/renderings`, token)).data,
+    enabled: Boolean(token && id),
+  });
+}
+
+export type GeoPoint = { lat: number; lng: number };
+
+export type AreaDemographics = {
+  totalPopulation: number | null;
+  medianHouseholdIncome: number | null;
+  medianAge: number | null;
+  households: number | null;
+};
+
+export type MarketCompetitor = {
+  id: string;
+  name: string;
+  type: string | null;
+  location: GeoPoint | null;
+  distanceMeters: number | null;
+  durationSeconds: number | null;
+};
+
+export type AnalysisMarket = {
+  formattedAddress: string | null;
+  location: GeoPoint | null;
+  acsYear: number | null;
+  tract: AreaDemographics;
+  county: AreaDemographics;
+  competitorCountsByRadius: Array<{ miles: number; count: number }>;
+  competitors: MarketCompetitor[];
+  summary: string | null;
+  completedAt: string | null;
+};
+
+/** Latest AI market result of a project; null when none has been run */
+export function useAnalysisMarket(id: string) {
+  const token = useAccessToken();
+  return useQuery<AnalysisMarket | null>({
+    queryKey: ["analysis-market", id],
+    queryFn: async () => (await request<ApiEnvelope<AnalysisMarket | null>>(`/admin-dashboard/property-analyses/${id}/market`, token)).data,
+    enabled: Boolean(token && id),
+  });
+}
