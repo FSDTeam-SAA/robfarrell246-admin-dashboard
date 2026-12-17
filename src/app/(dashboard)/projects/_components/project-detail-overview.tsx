@@ -1,26 +1,173 @@
-import { Building2, CheckCircle2, MapPin } from "lucide-react";
+/* eslint-disable @next/next/no-img-element -- renders come from Cloudinary or as data: URLs */
+"use client";
+
+import { useState } from "react";
+import { CircleCheck, ImageOff, Minimize2, Star, TriangleAlert } from "lucide-react";
 import { ProjectApiUnavailable } from "./project-api-unavailable";
-import type { DashboardProject } from "./projects-api";
+import { humanize, landlordTi, projectInsights, projectSqft, systemCards, type Insight } from "./project-overview-insights";
+import { FullScreen } from "./project-renderings-panel";
+import RenderingViewer from "./rendering-viewer";
+import { conceptName, costPerSqft, costRange, downloadImage, formatUsd, pickActiveConcept } from "./rendering-utils";
+import { useAnalysisMarket, useAnalysisRenderings, type AnalysisMarket, type DashboardProject, type RenderingConcept } from "./projects-api";
 
-export function OverviewPanel({ project }: { project?: DashboardProject }) {
+type OverviewProps = { project?: DashboardProject; activeConceptId?: string | null };
+
+export function OverviewPanel({ project, activeConceptId = null }: OverviewProps) {
   if (!project) return <ProjectApiUnavailable title="Project Overview" message="Select a project to load its property analysis data." />;
-  const systemCards = [
-    ["Plumbing", project.systems.plumbing?.condition, project.systems.plumbing?.requires_additional_plumbing, project.systems.plumbing?.work_needed],
-    ["HVAC", project.systems.hvac?.condition, project.systems.hvac?.additional_capacity_required, project.systems.hvac?.work_needed],
-    ["Electrical", project.systems.electrical?.condition, project.systems.electrical?.existing_service, project.systems.electrical?.work_needed],
-    ["Fire Protection", project.systems.fire_protection?.condition, project.systems.fire_protection?.sprinkler_status, project.systems.fire_protection?.work_needed],
-    ["Gas", project.systems.gas?.condition, project.systems.gas?.requires_natural_gas, project.systems.gas?.work_needed],
-  ] as const;
-
-  return <div className="grid gap-3 p-3 sm:p-4 lg:grid-cols-[minmax(0,1.42fr)_minmax(340px,1fr)]">
-    <div className="space-y-3">
-      <Panel><span className="rounded bg-[#EAFBF1] px-2 py-1 text-[9px] text-[#00A550]">Property analysis input</span><h2 className="mt-3 text-[14px] font-bold">{project.spaceType}</h2><p className="mt-1 text-[10px] leading-[15px] text-[#65758C]">{project.property.previous_use || project.property.previous_tenant || "No prior-use detail provided."}</p><div className="mt-3 grid gap-2 sm:grid-cols-2"><Info label="Current condition" value={project.spaceCondition.current_condition} /><Info label="Ceiling height" value={project.spaceCondition.ceiling_height_ft == null ? undefined : `${project.spaceCondition.ceiling_height_ft} ft`} /><Info label="Parking" value={project.spaceCondition.parking_availability} /><Info label="Zoning / permitted use" value={project.spaceCondition.zoning_permitted_use} /></div></Panel>
-      <Panel><h3 className="text-[13px] font-bold">Lease &amp; Investment Inputs</h3><div className="mt-3 grid gap-2 sm:grid-cols-3"><Info label="Asking base rent" value={project.baseRent} /><Info label="Rent calculation" value={project.leaseTerms.rent_calculation_unit} /><Info label="Lease type" value={project.leaseTerms.lease_type} /><Info label="Rentable area" value={project.leaseTerms.rentable_square_footage == null ? project.squareFootage : `${project.leaseTerms.rentable_square_footage.toLocaleString()} SF`} /><Info label="Tenant improvement" value={project.leaseTerms.tenant_improvement_level} /><Info label="Landlord contribution" value={project.leaseTerms.landlord_work_contribution == null ? undefined : `$${project.leaseTerms.landlord_work_contribution.toLocaleString()}`} /></div></Panel>
-      <Panel><h3 className="text-[13px] font-bold">Physical Infrastructure &amp; MEP Inputs</h3><div className="mt-3 grid gap-2 md:grid-cols-2">{systemCards.map(([name, condition, detail, work]) => <article key={name} className="rounded border border-[#D7E0EB] bg-[#F7F9FC] p-2"><p className="text-[10px] font-medium text-[#2861E7]"><CheckCircle2 className="mr-1 inline h-3 w-3" />{name}</p><p className="mt-2 text-[9px] text-[#526174]">{condition || "No condition provided"}</p>{detail && <p className="mt-1 text-[9px] text-[#65758C]">{detail}</p>}{work?.length ? <p className="mt-1 text-[9px] text-[#65758C]">Work needed: {work.join(", ")}</p> : null}</article>)}</div></Panel>
-    </div>
-    <div className="space-y-3"><Panel><h3 className="flex items-center gap-2 text-[13px] font-bold"><MapPin className="h-4 w-4 text-[#2861E7]" />Property record</h3><dl className="mt-3 space-y-2 text-[10px]"><Info label="Address" value={project.address} /><Info label="Suite / location" value={project.location} /><Info label="Broker" value={project.broker} /><Info label="Business categories" value={project.preferences.business_categories} /><Info label="Opening timeline" value={project.preferences.opening_timeline} /></dl></Panel><div className="flex min-h-[180px] flex-col items-center justify-center border border-dashed border-[#AFC0D8] bg-[#EEF3F9] p-5 text-center"><Building2 className="h-7 w-7 text-[#2861E7]" /><p className="mt-2 text-[11px] font-medium text-[#526174]">No property image API data</p><p className="mt-1 text-[9px] text-[#728096]">Property analysis stores structured site inputs, not uploaded property imagery.</p></div></div>
-  </div>;
+  return <ProjectOverview project={project} activeConceptId={activeConceptId} />;
 }
 
-function Panel({ children }: { children: React.ReactNode }) { return <section className="rounded-[5px] border border-[#D7E0EB] bg-white p-3 text-[#151D30]">{children}</section>; }
-function Info({ label, value }: { label: string; value?: string }) { return <div><dt className="text-[8px] uppercase text-[#728096]">{label}</dt><dd className="mt-1 text-[10px] font-medium text-[#27364B]">{value || "—"}</dd></div>; }
+function ProjectOverview({ project, activeConceptId }: { project: DashboardProject; activeConceptId: string | null }) {
+  const renderingsQuery = useAnalysisRenderings(project.id);
+  const marketQuery = useAnalysisMarket(project.id);
+  const concept = pickActiveConcept(renderingsQuery.data?.concepts ?? [], activeConceptId);
+  const systems = systemCards(project);
+  const { strengths, risks } = projectInsights(project);
+  const demographics = marketQuery.isLoading
+    ? "Loading demographics…"
+    : marketQuery.isError
+      ? "Demographics could not be loaded."
+      : describeDemographics(marketQuery.data);
+
+  return (
+    <div className="mx-3 mt-6 grid gap-5 sm:mx-4 lg:mx-6 xl:grid-cols-[minmax(0,1.39fr)_minmax(0,1fr)]">
+      <div className="flex min-w-0 flex-col gap-5">
+        <section className="rounded-[3px] border border-[#CBD5E1] bg-white">
+          <div className="border-b border-[#CBD5E1] p-5">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {concept && (
+                <span className="inline-flex items-center gap-1 rounded-[6px] bg-[#F0FDF4] px-2 py-0.5 text-xs font-medium text-[#16A34A]">
+                  <Star className="h-3 w-3 fill-current" />#{concept.rank} Recommended Archetype{concept.fitScore != null && ` (${concept.fitScore}/100 Fit)`}
+                </span>
+              )}
+              <span className="text-sm font-medium text-[#475569]">{humanize(project.spaceType)}</span>
+            </div>
+            <h2 className="mt-3 text-xl font-semibold text-[#0F172A]">{concept ? conceptName(concept) : renderingsQuery.isLoading ? "Loading AI results…" : renderingsQuery.isError ? "AI results could not be loaded" : "No AI concept generated yet"}</h2>
+            <p className="mt-2 text-base leading-5 text-[#475569]">{concept?.rationale || project.property.previous_use || project.property.previous_tenant || "No further detail provided."}</p>
+          </div>
+
+          <div className="p-5">
+            <div className="rounded-[8px] bg-[#F1F5F9] p-3">
+              <h3 className="text-base font-semibold text-[#2563EB]">Target Demographic Alignment:</h3>
+              <p className="mt-1.5 text-sm text-[#475569]">{demographics}</p>
+            </div>
+            <dl className="mt-3 grid grid-cols-2 gap-3 2xl:grid-cols-4">
+              <Metric label="Fit Score" value={concept?.fitScore == null ? null : `${concept.fitScore} / 100`} color="text-[#16A34A]" />
+              <Metric label="Est. CapEx / SF" value={concept ? costPerSqft(concept.cost, projectSqft(project)) : null} color="text-[#0F172A]" />
+              <Metric label="Landlord TI" value={landlordTi(project)} color="text-[#2563EB]" />
+              {/* The backend has no payback estimate yet */}
+              <Metric label="Payback ROI" value={null} color="text-[#16A34A]" />
+            </dl>
+            <div className="mt-3 flex flex-wrap justify-between gap-2 border-t border-[#CBD5E1] pt-3 text-sm text-[#475569]">
+              <span>Timeline to Opening: <b className="font-semibold">{project.preferences.opening_timeline ? humanize(project.preferences.opening_timeline) : "—"}</b></span>
+              <span>Report Status: <b className="font-semibold">{project.status}</b></span>
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-[3px] border border-[#CBD5E1] bg-white">
+          <h2 className="border-b border-[#CBD5E1] px-5 py-4 text-xl font-semibold text-[#0F172A]">Physical Infrastructure &amp; MEP Feasibility Audit</h2>
+          {systems.length ? (
+            <div className="grid gap-3 p-5 md:grid-cols-2 2xl:grid-cols-3">
+              {systems.map((system) => (
+                <article key={system.key} className={`rounded-[8px] border border-[#CBD5E1] p-4 ${system.ready ? "bg-[#F0FDF4]" : "bg-[#EFF6FF]"}`}>
+                  <h3 className={`flex items-start gap-2 border-b border-[#CBD5E1] pb-2 text-sm font-medium ${system.ready ? "text-[#16A34A]" : "text-[#2563EB]"}`}><CircleCheck className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />{system.title}</h3>
+                  <p className="mt-4 text-xs leading-[15px] text-[#475569]">{system.description}</p>
+                </article>
+              ))}
+            </div>
+          ) : <p className="p-5 text-sm text-[#475569]">No building-system details were entered for this property.</p>}
+        </section>
+
+        <div className="grid flex-1 gap-5 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+          <InsightList title="Core Conversion Strengths" items={strengths} empty="No strengths can be read from the saved property details." tone="strength" />
+          <InsightList title="Identified Commercial Risks & Mitigations" items={risks} empty="No risks can be read from the saved property details." tone="risk" />
+        </div>
+      </div>
+
+      <ConceptPreview key={concept?.conceptId} concept={concept} loading={renderingsQuery.isLoading} />
+    </div>
+  );
+}
+
+function describeDemographics(market: AnalysisMarket | null | undefined) {
+  if (!market) return "No market analysis has been run for this project yet.";
+  const tractHasData = market.tract.medianAge != null || market.tract.medianHouseholdIncome != null || market.tract.totalPopulation != null;
+  const area = tractHasData ? market.tract : market.county;
+  const facts = [
+    area.medianAge != null && `median age ${area.medianAge}`,
+    area.medianHouseholdIncome != null && `median household income ${formatUsd(area.medianHouseholdIncome)}`,
+    area.totalPopulation != null && `${area.totalPopulation.toLocaleString("en-US")} residents`,
+  ].filter(Boolean).join(", ");
+  if (!facts) return market.summary || "The market analysis returned no demographics.";
+  return `${tractHasData ? "Surrounding census tract" : "Surrounding county"}: ${facts}${market.acsYear ? ` (ACS ${market.acsYear})` : ""}.`;
+}
+
+function Metric({ label, value, color }: { label: string; value: string | null; color: string }) {
+  return (
+    <div className="rounded-[8px] bg-[#F1F5F9] px-2 py-3 text-center">
+      <dt className="text-sm text-[#475569]">{label}</dt>
+      <dd className={`mt-1 text-base font-semibold ${value ? color : "text-[#64748B]"}`}>{value ?? "—"}</dd>
+    </div>
+  );
+}
+
+function InsightList({ title, items, empty, tone }: { title: string; items: Insight[]; empty: string; tone: "strength" | "risk" }) {
+  const Icon = tone === "strength" ? CircleCheck : TriangleAlert;
+  const color = tone === "strength" ? "text-[#16A34A]" : "text-[#F59E0B]";
+  return (
+    <section className="rounded-[6px] border border-[#CBD5E1] bg-white p-4">
+      <h2 className={`border-b border-[#CBD5E1] pb-2 text-base font-semibold ${color}`}>{title}</h2>
+      {items.length ? (
+        <ul className="mt-4 space-y-4">
+          {items.map((item) => (
+            <li key={item.title} className="flex items-start gap-1.5 text-sm leading-[17px] text-[#475569]">
+              <Icon className={`h-4 w-4 shrink-0 ${color}`} strokeWidth={1.5} />
+              <span><b className="font-semibold">{item.title}:</b> {item.text}</span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-4 text-sm text-[#475569]">{empty}</p>}
+    </section>
+  );
+}
+
+function ConceptPreview({ concept, loading }: { concept: RenderingConcept | undefined; loading: boolean }) {
+  const [fullScreen, setFullScreen] = useState(false);
+  const visualization = concept?.visualizations[0];
+  const image = visualization?.images[0];
+
+  if (!concept || !visualization || !image) {
+    return (
+      <div className="flex min-h-[320px] flex-col items-center justify-center border border-[#CBD5E1] bg-[#E2E8F0] p-6 text-center">
+        <ImageOff className="h-8 w-8 text-[#475569]" strokeWidth={1.5} />
+        <p className="mt-3 text-sm font-medium text-[#475569]">{loading ? "Loading rendering…" : "No AI rendering for this concept yet"}</p>
+      </div>
+    );
+  }
+
+  const name = conceptName(concept);
+  const range = costRange(concept.cost);
+  return (
+    <div className="relative min-h-[420px] overflow-hidden border border-[#CBD5E1] bg-[#E2E8F0]">
+      <img src={image.url} alt={`AI rendering of ${name}`} className="absolute inset-0 h-full w-full object-cover" />
+      <button type="button" onClick={() => setFullScreen(true)} className="absolute left-4 top-4 inline-flex h-14 items-center gap-3 rounded-[2px] border border-white bg-black/40 px-8 text-base font-medium text-white transition hover:bg-black/60">
+        <Minimize2 className="h-5 w-5" strokeWidth={1.5} />Full Preview
+      </button>
+      {fullScreen && (
+        <FullScreen onClose={() => setFullScreen(false)}>
+          <RenderingViewer
+            large
+            title={name}
+            subtitle={visualization.label}
+            conceptName={name}
+            renderUrl={image.url}
+            sourceUrl={image.sourceUrl}
+            footerTag={range ? `Est. build-out ${range}` : null}
+            onDownload={() => downloadImage(image.url, `${concept.conceptId}.png`)}
+          />
+        </FullScreen>
+      )}
+    </div>
+  );
+}

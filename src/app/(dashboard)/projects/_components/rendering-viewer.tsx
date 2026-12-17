@@ -2,7 +2,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { Columns2, Download, Eye, Maximize2, SlidersHorizontal, SquareSplitHorizontal } from "lucide-react";
+import { Columns2, Eye, FileDown, Minimize2, RefreshCw, SlidersHorizontal, Sparkles, SquareSplitHorizontal } from "lucide-react";
 
 export type ViewerMode = "Slider" | "Side-by-Side" | "Fade" | "AI Only";
 
@@ -32,13 +32,16 @@ export default function RenderingViewer({ title, subtitle, conceptName, renderUr
   const activeMode = sourceUrl ? mode : "AI Only";
 
   return (
-    <section className="overflow-hidden rounded-[5px] border border-[#CBD7E6] bg-white">
-      <header className="flex flex-col gap-3 border-b border-[#DCE5EF] p-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="min-w-0">
-          <h3 className="truncate text-[12px] font-semibold text-[#151D30]">{title}</h3>
-          {subtitle && <p className="mt-0.5 truncate text-[9px] text-[#65758C]">{subtitle}</p>}
+    <section className="overflow-hidden rounded-[3px] border border-[#CBD5E1] bg-white">
+      <header className="flex flex-col gap-3 border-b border-[#CBD5E1] p-4 sm:px-5 2xl:flex-row 2xl:items-center 2xl:justify-between">
+        <div className="flex min-w-0 items-center gap-2">
+          <RoundIcon><Sparkles /></RoundIcon>
+          <div className="min-w-0">
+          <h3 title={title} className="truncate text-base font-semibold text-[#0F172A]">{title}</h3>
+          {subtitle && <p className="mt-1 truncate text-xs text-[#475569]">{subtitle}</p>}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {modes.map((item) => {
             const disabled = !sourceUrl && item.mode !== "AI Only";
             return (
@@ -48,20 +51,22 @@ export default function RenderingViewer({ title, subtitle, conceptName, renderUr
                 disabled={disabled}
                 title={disabled ? "No original space photo was sent with this rendering" : undefined}
                 onClick={() => setMode(item.mode)}
-                className={`inline-flex h-7 items-center gap-1.5 rounded-[3px] px-2.5 text-[10px] transition disabled:cursor-not-allowed disabled:opacity-40 [&>svg]:h-3 [&>svg]:w-3 ${activeMode === item.mode ? "bg-[#2861E7] text-white" : "text-[#46566E] hover:bg-[#F1F5FA]"}`}
+                className={`inline-flex h-9 items-center gap-2 rounded-[4px] px-3 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 2xl:px-4 2xl:text-base [&>svg]:h-5 [&>svg]:w-5 [&>svg]:stroke-[1.5] ${activeMode === item.mode ? "bg-[#2563EB] text-white" : "text-[#475569] hover:bg-[#F1F5F9]"}`}
               >
                 {item.icon}
                 {item.mode}
               </button>
             );
           })}
-          <IconButton label="Download rendering" onClick={onDownload}><Download /></IconButton>
-          {onFullScreen && <IconButton label="Full screen" onClick={onFullScreen}><Maximize2 /></IconButton>}
+          {/* Only the project owner (landlord/tenant) may run POST /ai/visualize */}
+          {!large && <button type="button" disabled title="Only the project owner can regenerate renderings" className="inline-flex h-12 cursor-not-allowed items-center gap-2 rounded-[2px] bg-[#EFF6FF] px-4 text-sm font-medium text-[#2563EB] 2xl:text-base"><RefreshCw className="h-5 w-5" strokeWidth={1.5} />Regenerate</button>}
+          <IconButton label="Download rendering" onClick={onDownload}><FileDown /></IconButton>
+          {onFullScreen && <IconButton label="Full screen" onClick={onFullScreen}><Minimize2 /></IconButton>}
         </div>
       </header>
 
-      <div className="p-3">
-        <div className={`relative w-full overflow-hidden rounded-[3px] bg-[#E7EDF5] ${large ? "aspect-[16/9] max-h-[78vh]" : "aspect-[16/7]"}`}>
+      <div className="p-4 sm:p-5">
+        <div className={`relative w-full overflow-hidden bg-[#E2E8F0] ${large ? "aspect-[16/9] max-h-[72vh]" : "aspect-[4/3] sm:aspect-[8/3]"}`}>
           {activeMode === "Slider" && sourceUrl && <SliderCompare sourceUrl={sourceUrl} renderUrl={renderUrl} split={split} onSplit={setSplit} conceptName={conceptName} />}
           {activeMode === "Side-by-Side" && sourceUrl && (
             <div className="grid h-full grid-cols-2 gap-1">
@@ -75,7 +80,7 @@ export default function RenderingViewer({ title, subtitle, conceptName, renderUr
               <img src={renderUrl} alt={`AI rendering of ${conceptName}`} style={{ opacity: fade / 100 }} className="absolute inset-0 h-full w-full object-cover" />
               <Chip>Current Raw Vacancy</Chip>
               <Chip primary right>AI Transformed: {conceptName}</Chip>
-              <label className="absolute bottom-3 left-1/2 flex w-[min(320px,80%)] -translate-x-1/2 items-center gap-2 rounded-full bg-white/95 px-4 py-1.5 text-[10px] text-[#27364B] shadow">
+              <label className="absolute bottom-3 left-1/2 flex w-[min(320px,80%)] -translate-x-1/2 items-center gap-2 rounded-full border border-[#CBD5E1] bg-[#E2E8F0] px-5 py-3 text-sm font-medium text-[#0F172A]">
                 Original
                 <input type="range" min={0} max={100} value={fade} onChange={(event) => setFade(Number(event.target.value))} className="flex-1 accent-[#2861E7]" aria-label="Fade between original and AI rendering" />
                 Concept
@@ -89,9 +94,9 @@ export default function RenderingViewer({ title, subtitle, conceptName, renderUr
             </>
           )}
         </div>
-        <footer className="mt-2.5 flex flex-col gap-2 text-[10px] text-[#65758C] sm:flex-row sm:items-center sm:justify-between">
-          <p><span className="font-semibold text-[#27364B]">Conceptual Architectural AI Visualization.</span> For spatial feasibility, lease marketing &amp; cost planning.</p>
-          {footerTag && <span className="w-fit rounded-[3px] bg-[#F1F5FA] px-2 py-1 text-[#46566E]">{footerTag}</span>}
+        <footer className="mt-3 flex flex-col gap-2 text-base text-[#475569] sm:flex-row sm:items-center sm:justify-between">
+          <p><Sparkles className="mr-1 inline h-4 w-4 text-[#F59E0B]" strokeWidth={1.5} /><span className="font-semibold">Conceptual Architectural AI Visualization.</span> For spatial feasibility, lease marketing &amp; cost planning.</p>
+          {footerTag && <span className="w-fit shrink-0 rounded-[6px] bg-[#F1F5F9] px-3 py-2">{footerTag}</span>}
         </footer>
       </div>
     </section>
@@ -121,7 +126,7 @@ function SliderCompare({ sourceUrl, renderUrl, split, onSplit, conceptName }: { 
       <img src={renderUrl} alt={`AI rendering of ${conceptName}`} draggable={false} style={{ clipPath: `inset(0 0 0 ${split}%)` }} className="absolute inset-0 h-full w-full object-cover" />
       {split > 12 && <Chip>Current Raw Vacancy</Chip>}
       {split < 70 && <Chip primary right>AI Transformed: {conceptName} ({100 - split}%)</Chip>}
-      <div className="absolute inset-y-0 w-0.5 bg-[#2861E7]" style={{ left: `${split}%` }}>
+      <div className="absolute inset-y-0 w-1 -translate-x-1/2 bg-[#2563EB]" style={{ left: `${split}%` }}>
         <button
           type="button"
           role="slider"
@@ -133,12 +138,12 @@ function SliderCompare({ sourceUrl, renderUrl, split, onSplit, conceptName }: { 
             if (event.key === "ArrowLeft") onSplit(Math.max(0, split - 5));
             if (event.key === "ArrowRight") onSplit(Math.min(100, split + 5));
           }}
-          className="absolute left-1/2 top-1/2 flex h-7 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[3px] border border-[#2861E7] bg-white text-[#2861E7] shadow focus:outline-none focus:ring-2 focus:ring-[#2861E7]/40"
+          className="absolute left-1/2 top-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[4px] border-2 border-[#2563EB] bg-white text-[#2563EB] shadow focus:outline-none focus:ring-2 focus:ring-[#2861E7]/40"
         >
-          <SquareSplitHorizontal className="h-3 w-3" />
+          <SquareSplitHorizontal className="h-5 w-5" strokeWidth={1.5} />
         </button>
       </div>
-      <span className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/95 px-4 py-1.5 text-[10px] font-medium text-[#27364B] shadow">
+      <span className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white bg-[#E2E8F0] px-4 py-2 text-sm font-medium text-[#0F172A] sm:bottom-5 sm:px-8 sm:py-3.5 sm:text-base">
         {100 - split}% Concept / {split}% Original
       </span>
     </div>
@@ -151,7 +156,7 @@ function Img({ src, alt }: { src: string; alt: string }) {
 
 function Chip({ children, primary = false, right = false }: { children: React.ReactNode; primary?: boolean; right?: boolean }) {
   return (
-    <span className={`absolute top-3 max-w-[60%] truncate rounded-full px-3 py-1.5 text-[9px] font-medium uppercase tracking-wide text-white sm:text-[10px] ${right ? "right-3" : "left-3"} ${primary ? "bg-[#2861E7]" : "bg-[#151D30]"}`}>
+    <span className={`absolute top-3 max-w-[48%] truncate rounded-full border border-white px-3 py-2 text-xs font-medium uppercase text-white sm:top-5 sm:px-8 sm:py-3.5 sm:text-base ${right ? "right-3 sm:right-4" : "left-3 sm:left-4"} ${primary ? "bg-[#2563EB]" : "bg-[#0F172A]"}`}>
       {children}
     </span>
   );
@@ -159,8 +164,12 @@ function Chip({ children, primary = false, right = false }: { children: React.Re
 
 function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className="inline-flex h-7 w-7 items-center justify-center rounded-[3px] bg-[#F1F5FA] text-[#46566E] hover:text-[#2861E7] [&>svg]:h-3.5 [&>svg]:w-3.5">
+    <button type="button" aria-label={label} title={label} onClick={onClick} className="inline-flex h-12 w-12 items-center justify-center rounded-[2px] bg-[#F1F5F9] text-[#0F172A] transition hover:text-[#2563EB] [&>svg]:h-5 [&>svg]:w-5 [&>svg]:stroke-[1.5]">
       {children}
     </button>
   );
+}
+
+export function RoundIcon({ children }: { children: React.ReactNode }) {
+  return <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F0FDF4] text-[#16A34A] [&>svg]:h-5 [&>svg]:w-5 [&>svg]:stroke-[1.5]">{children}</span>;
 }

@@ -159,13 +159,22 @@ export type ConceptVisualization = {
   completedAt: string | null;
 };
 
+export type ConceptFit = {
+  subscores: Array<{ key: string; score: number | null; weight: number | null }>;
+  strengths: string[];
+  weaknesses: string[];
+  risks: string[];
+  reasons: string[];
+};
+
 export type RenderingConcept = {
   conceptId: string;
   rank: number;
   name: string | null;
   rationale: string | null;
   fitScore: number | null;
-  cost: { lowUsd: number | null; highUsd: number | null; creditsUsd: number | null; drivers: string[] } | null;
+  fit?: ConceptFit | null;
+  cost: { lowUsd: number | null; highUsd: number | null; baseLowUsd?: number | null; baseHighUsd?: number | null; creditsUsd: number | null; drivers: string[] } | null;
   spacePlan: { totalSqft: number | null; zones: Array<{ id: string; label: string; sqft: number; ratio: number }>; workflowNotes: string[] } | null;
   visualizations: ConceptVisualization[];
 };
@@ -221,5 +230,72 @@ export function useAnalysisMarket(id: string) {
     queryKey: ["analysis-market", id],
     queryFn: async () => (await request<ApiEnvelope<AnalysisMarket | null>>(`/admin-dashboard/property-analyses/${id}/market`, token)).data,
     enabled: Boolean(token && id),
+  });
+}
+
+export type AnalysisReport = {
+  runId: string;
+  executiveSummary: string | null;
+  market: string | null;
+  fit: string | null;
+  cost: string | null;
+  spacePlan: string | null;
+  risks: string | null;
+  completedAt: string | null;
+};
+
+/** Latest AI report narrative of a project; null when none has been written */
+export function useAnalysisReport(id: string) {
+  const token = useAccessToken();
+  return useQuery<AnalysisReport | null>({
+    queryKey: ["analysis-report", id],
+    queryFn: async () => (await request<ApiEnvelope<AnalysisReport | null>>(`/admin-dashboard/property-analyses/${id}/report`, token)).data,
+    enabled: Boolean(token && id),
+  });
+}
+
+export type AnalysisVersion = {
+  runId: string;
+  version: number;
+  type: "concepts" | "analysis_run";
+  status: "pending" | "running" | "completed" | "partial" | "failed";
+  creditsCharged: number | null;
+  configVersion: string | null;
+  promptVersion: string | null;
+  createdAt: string | null;
+  completedAt: string | null;
+  concepts: Array<{ conceptId: string | null; rank: number; name: string | null; rationale: string | null; fitScore: number | null }>;
+  cost: { lowUsd: number | null; highUsd: number | null } | null;
+};
+
+/** The backend stops waiting for an unfinished analysis after this long and allows a new one */
+const STALE_RUN_MS = 30 * 60 * 1000;
+
+/** A full analysis that is still being worked on */
+export const isRunActive = (version: AnalysisVersion) =>
+  version.type === "analysis_run"
+  && (version.status === "pending" || version.status === "running")
+  && version.createdAt != null
+  && Date.now() - new Date(version.createdAt).getTime() < STALE_RUN_MS;
+
+/** Every AI run that ranked concepts for a project, newest first */
+export function useAnalysisVersions(id: string) {
+  const token = useAccessToken();
+  return useQuery<AnalysisVersion[]>({
+    queryKey: ["analysis-versions", id],
+    queryFn: async () => (await request<ApiEnvelope<AnalysisVersion[]>>(`/admin-dashboard/property-analyses/${id}/versions`, token)).data,
+    enabled: Boolean(token && id),
+    refetchInterval: (query) => (query.state.data?.some(isRunActive) ? 5000 : false),
+  });
+}
+
+/** Starts a new full AI analysis; it finishes in the background and shows up as a new version */
+export function useRerunAnalysis(id: string) {
+  const token = useAccessToken();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => request(`/admin-dashboard/property-analyses/${id}/rerun`, token, { method: "POST" }),
+    // A rejected start is also recorded as a failed version
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["analysis-versions", id] }),
   });
 }

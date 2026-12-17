@@ -9,7 +9,7 @@ import TileMap, { type MapMarker } from "./tile-map";
 import { useAnalysisMarket, type AnalysisMarket, type DashboardProject, type GeoPoint, type MarketCompetitor } from "./projects-api";
 
 const MILE = 1609.344;
-const TYPE_COLORS = ["#2861E7", "#F08A24", "#18A957", "#8B3FD9", "#0EA5B7", "#D9409A", "#7A8699"];
+export const TYPE_COLORS = ["#2861E7", "#F08A24", "#18A957", "#8B3FD9", "#0EA5B7", "#D9409A", "#7A8699"];
 
 const formatNumber = (value: number | null, digits = 0) => (value == null ? "—" : value.toLocaleString("en-US", { maximumFractionDigits: digits }));
 const formatMoney = (value: number | null) => (value == null ? "—" : `$${Math.round(value).toLocaleString("en-US")}`);
@@ -22,9 +22,9 @@ const milesBetween = (a: GeoPoint, b: GeoPoint) => {
   return 3958.8 * 2 * Math.asin(Math.sqrt(h));
 };
 
-type Competitor = MarketCompetitor & { miles: number | null };
+export type Competitor = MarketCompetitor & { miles: number | null };
 
-const withDistance = (market: AnalysisMarket): Competitor[] =>
+export const withDistance = (market: AnalysisMarket): Competitor[] =>
   market.competitors.map((competitor) => ({
     ...competitor,
     miles: market.location && competitor.location ? milesBetween(market.location, competitor.location) : competitor.distanceMeters == null ? null : competitor.distanceMeters / MILE,

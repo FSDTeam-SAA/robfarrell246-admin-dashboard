@@ -7,6 +7,12 @@ export const titleCase = (value: string) =>
 export const conceptName = (concept: Pick<RenderingConcept, "name" | "conceptId">) =>
   concept.name || titleCase(concept.conceptId);
 
+/** The selected concept, else the first one with a rendering, else the top-ranked one */
+export const pickActiveConcept = (concepts: RenderingConcept[], activeConceptId: string | null) =>
+  concepts.find((concept) => concept.conceptId === activeConceptId)
+  ?? concepts.find((concept) => concept.visualizations.length)
+  ?? concepts[0];
+
 export const formatUsd = (value: number) =>
   `$${Math.round(value).toLocaleString("en-US")}`;
 
@@ -14,6 +20,20 @@ export const formatUsd = (value: number) =>
 export const costRange = (cost: RenderingConcept["cost"]) => {
   if (cost?.lowUsd == null || cost.highUsd == null) return null;
   return `${formatUsd(cost.lowUsd)} – ${formatUsd(cost.highUsd)}`;
+};
+
+export type CostLine = { low: number; mid: number; high: number };
+const costLine = (low: number, high: number): CostLine => ({ low, mid: (low + high) / 2, high });
+
+/** Gross build-out, landlord credit and net tenant cost of one AI estimate */
+export const costBreakdown = (cost: RenderingConcept["cost"]) => {
+  if (cost?.lowUsd == null || cost.highUsd == null) return null;
+  const credits = cost.creditsUsd ?? 0;
+  return {
+    gross: costLine(cost.baseLowUsd ?? cost.lowUsd + credits, cost.baseHighUsd ?? cost.highUsd + credits),
+    credits,
+    net: costLine(cost.lowUsd, cost.highUsd),
+  };
 };
 
 /** Build-out cost per square foot, from the midpoint of the AI range */
