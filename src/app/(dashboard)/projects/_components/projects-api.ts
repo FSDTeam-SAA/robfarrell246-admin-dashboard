@@ -30,6 +30,8 @@ type BackendAnalysis = {
     parking_availability?: string;
     signage_availability?: string;
     zoning_permitted_use?: string;
+    existing_grease_trap?: string;
+    existing_kitchen_hood?: string;
   };
   systems?: {
     plumbing?: { condition?: string; work_needed?: string[]; requires_additional_plumbing?: string };
