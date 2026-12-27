@@ -30,6 +30,8 @@ type BackendAnalysis = {
     parking_availability?: string;
     signage_availability?: string;
     zoning_permitted_use?: string;
+    existing_grease_trap?: string;
+    existing_kitchen_hood?: string;
   };
   systems?: {
     plumbing?: { condition?: string; work_needed?: string[]; requires_additional_plumbing?: string };
@@ -177,6 +179,8 @@ export type RenderingConcept = {
   cost: { lowUsd: number | null; highUsd: number | null; baseLowUsd?: number | null; baseHighUsd?: number | null; creditsUsd: number | null; drivers: string[] } | null;
   spacePlan: { totalSqft: number | null; zones: Array<{ id: string; label: string; sqft: number; ratio: number }>; workflowNotes: string[] } | null;
   visualizations: ConceptVisualization[];
+  /** Newest rendering request; `detail` is the provider's own error text. */
+  rendering?: { status: string; reason: string | null; detail?: string | null } | null;
 };
 
 export type AnalysisRenderings = {

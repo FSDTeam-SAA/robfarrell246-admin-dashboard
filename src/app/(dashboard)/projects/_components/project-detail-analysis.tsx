@@ -9,6 +9,8 @@ export function ProjectAssumptionsPanel({ project }: { project: DashboardProject
     ["Ceiling height", project.spaceCondition.ceiling_height_ft == null ? undefined : `${project.spaceCondition.ceiling_height_ft} ft`],
     ["Parking", project.spaceCondition.parking_availability],
     ["Zoning / permitted use", project.spaceCondition.zoning_permitted_use],
+    ["Existing grease trap", project.spaceCondition.existing_grease_trap],
+    ["Existing kitchen hood", project.spaceCondition.existing_kitchen_hood],
     ["Broker", project.broker],
     ["Opening timeline", project.preferences.opening_timeline],
     ["Preferred tenant quality", project.preferences.preferred_tenant_quality],
