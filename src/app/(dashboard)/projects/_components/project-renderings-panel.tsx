@@ -162,7 +162,14 @@ export default function ProjectRenderingsPanel({ project, activeConceptId, onCon
           <section className="flex min-h-[220px] flex-col items-center justify-center rounded-[3px] border border-[#CBD5E1] p-6 text-center">
             <ImageOff className="h-8 w-8 text-[#475569]" strokeWidth={1.5} />
             <h2 className="mt-3 text-base font-semibold text-[#0F172A]">{name}</h2>
-            <p className="mt-1 text-sm text-[#475569]">No AI renderings have been generated for this concept yet.</p>
+            {activeConcept.rendering?.status === "failed" ? (
+              <>
+                <p className="mt-1 text-sm text-[#475569]"><b className="font-semibold text-[#DC2626]">Rendering failed.</b> {activeConcept.rendering.reason}</p>
+                {activeConcept.rendering.detail && <p className="mt-1 text-xs text-[#64748B]">Technical detail: {activeConcept.rendering.detail}</p>}
+              </>
+            ) : (
+              <p className="mt-1 text-sm text-[#475569]">No AI renderings have been generated for this concept yet.</p>
+            )}
           </section>
         )}
 
